@@ -25,6 +25,8 @@ unsafe class Program
          double scale = 0.015, offsetX = 0.0, offsetY = 0.0, sliceZ = 0.0;
          bool animateZ = true, biomeColors = true, running = true;
          double dt = 0.016;
+         int ocataves = 5;
+         bool ridgeMode = false;
                                 
          while (running)
          {
@@ -41,6 +43,11 @@ unsafe class Program
                      }
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeT) animateZ = !animateZ;
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeC) biomeColors = !biomeColors;
+                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeM) ridgeMode = !ridgeMode;
+                     if (ev.Key.Keysym.Scancode >= Scancode.Scancode1 && ev.Key.Keysym.Scancode <= Scancode.Scancode8)
+                     {
+                         ocataves = (int)(ev.Key.Keysym.Scancode - Scancode.Scancode1) + 1;
+                     }
                  }
              }
 
@@ -59,7 +66,7 @@ unsafe class Program
                  for (int px = 0; px < width - 1; px+= 2)
                  {
                      
-                     double n = Math.Clamp(perlin.Noise(px * scale + offsetX, py * scale + offsetY, sliceZ), 0.0, 1.0);
+                     double n = ridgeMode ? perlin.RidgeNoise(px * scale + offsetX, py * scale + offsetY, sliceZ, ocataves) : perlin.FractalNoise(px * scale + offsetX, py * scale + offsetY, sliceZ, ocataves);
                      uint color;
                      if (!biomeColors)
                      {
@@ -75,7 +82,7 @@ unsafe class Program
                          if (n < 0.38) color = Framebuffer.PackColor(20, 60, 145);
                          else if (n < 0.44) color = Framebuffer.PackColor(40, 115, 200);
                          else if (n < 0.48) color = Framebuffer.PackColor(225, 205, 145);
-                         else if (n < 0.68) color = Framebuffer.PackColor(120, 115, 110);
+                         else if (n < 0.68) color = Framebuffer.PackColor(65, 155, 65);
                          else if (n < 0.82) color = Framebuffer.PackColor(120, 115, 110);
                          else color = Framebuffer.PackColor(245, 248, 255);
                      }
