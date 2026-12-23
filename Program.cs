@@ -1,4 +1,5 @@
-﻿using Silk.NET.SDL;
+﻿using System.Diagnostics;
+using Silk.NET.SDL;
 using TerraNoise3D;
 
 
@@ -22,76 +23,218 @@ unsafe class Program
          Random rng = new Random();
          int seed = 42;
          PerlinNoise perlin = new PerlinNoise(256, seed);
-         double scale = 0.015, offsetX = 0.0, offsetY = 0.0, sliceZ = 0.0;
+         double scale = 0.025, offsetX = 0.0, offsetZ = 0.0, sliceZ = 0.0;
          bool animateZ = true, biomeColors = true, running = true;
-         double dt = 0.016;
          int ocataves = 5;
          bool ridgeMode = false;
+         bool view3D = true;
+         bool needsRebuild = true;
+         Vec3 camPos = new Vec3(0f, 18f, -15f);
+         float camYaw = 0f;
+         float heightScale = 18f;
+         float seaLevel = 0.42f;
+         float camPitch = -.35f;
+         Vec3 sunDir = new Vec3(0.5f, 0.8f, -0.3f).Normalize();
+         var terrain = new TerrainMesh();
+         var sw = Stopwatch.StartNew();
+         double lastTime = 0.0;
+         int lastGridX = int.MaxValue;
+         int lastGridZ = int.MaxValue;
+         float verticalVel = 0f;
+         float stamina = 1.0f;
+         float maxStamina = 1.0f;
+         float eyeHeight = 2.2f;
+         bool isGrounded = false;
+         bool isGliding = false;
+         bool staminaExhausted = false;
+         
+         
                                 
          while (running)
          {
+             
+             double now = sw.Elapsed.TotalSeconds;
+             float dt = (float)Math.Min(0.05, now - lastTime);
+             lastTime = now;
+             
              Event ev;
              while (sdl.PollEvent(&ev) != 0)
              {
                  if (ev.Type == (uint)EventType.Quit) running = false;
                  if (ev.Type == (uint)EventType.Keydown)
                  {
+                     if (ev.Key.Repeat != 0) continue;
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeR)
                      {
                          seed = rng.Next();
                          perlin = new PerlinNoise(256, seed);
+                         needsRebuild = true;
                      }
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeT) animateZ = !animateZ;
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeC) biomeColors = !biomeColors;
-                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeM) ridgeMode = !ridgeMode;
+                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeM)
+                     {
+                         ridgeMode = !ridgeMode;
+                         needsRebuild = true;
+                     }
+                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeV) view3D = !view3D;
+                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeSpace)
+                     {
+                         if (isGrounded)
+                         {
+                             verticalVel = 14f;
+                             isGrounded = false;
+                         }
+                         else if (!isGliding && stamina > 0.05f && !staminaExhausted)
+                         {
+                             isGliding = !isGliding;
+                         }
+                     }
                      if (ev.Key.Keysym.Scancode >= Scancode.Scancode1 && ev.Key.Keysym.Scancode <= Scancode.Scancode8)
                      {
                          ocataves = (int)(ev.Key.Keysym.Scancode - Scancode.Scancode1) + 1;
+                         needsRebuild = true;
                      }
                  }
              }
 
              byte* keys = sdl.GetKeyboardState(null);
-             if (keys[(int)Scancode.ScancodeW] != 0) offsetY -= 140.0 * scale * dt;
-             if (keys[(int)Scancode.ScancodeS] != 0) offsetY += 140.0 * scale * dt;
-             if (keys[(int)Scancode.ScancodeA] != 0) offsetX -= 140.0 * scale * dt;
-             if (keys[(int)Scancode.ScancodeD] != 0) offsetX += 140.0 * scale * dt;
-             if (keys[(int)Scancode.ScancodeQ] != 0) scale *= 1.02;
-             if (keys[(int)Scancode.ScancodeE] != 0) scale *= 0.98;
 
-             if (animateZ) sliceZ += 0.45 * dt;
-             for (int py = 0; py < height - 1; py+= 2)
+             if (view3D)
              {
-                 
-                 for (int px = 0; px < width - 1; px+= 2)
+                 int camGridX = (int)MathF.Floor(camPos.X / 1.2f);
+                 int camGridZ = (int)MathF.Floor(camPos.Z / 1.2f);
+                 if (Math.Abs(camGridX - lastGridX) >= 4 || Math.Abs(camGridZ - lastGridZ) >= 4)
                  {
-                     
-                     double n = ridgeMode ? perlin.RidgeNoise(px * scale + offsetX, py * scale + offsetY, sliceZ, ocataves) : perlin.FractalNoise(px * scale + offsetX, py * scale + offsetY, sliceZ, ocataves);
-                     uint color;
-                     if (!biomeColors)
+                     needsRebuild = true;
+                 }
+
+                 float turnSpeed = 1.6f * dt;
+                 if (keys[(int)Scancode.ScancodeLeft] != 0) camYaw -= turnSpeed;
+                 if (keys[(int)Scancode.ScancodeRight] != 0) camYaw += turnSpeed;
+                 if (keys[(int)Scancode.ScancodeUp] != 0) camPitch = Math.Clamp(camPitch + turnSpeed, -1.3f, 1.3f);
+                 if (keys[(int)Scancode.ScancodeDown] != 0) camPitch = Math.Clamp(camPitch - turnSpeed, -1.3f, 1.3f);
+
+                 float moveSpeed;
+                 Vec3 forward = new Vec3(MathF.Sin(camYaw), 0, MathF.Cos(camYaw));
+                 Vec3 right = new Vec3(MathF.Cos(camYaw), 0, -MathF.Sin(camYaw));
+                 bool sprinting = isGrounded && keys[(int)Scancode.ScancodeLshift] != 0 && stamina > 0.05f;
+                 if (isGliding) moveSpeed = 10f * dt;
+                 else if (sprinting && !staminaExhausted)
+                 {
+                     moveSpeed = 11f * dt;
+                     stamina = Math.Max(0f, stamina - 0.28f * dt);
+                 } 
+                 else moveSpeed = 6f * dt;
+                 if (keys[(int)Scancode.ScancodeW] != 0) camPos = camPos + forward * moveSpeed;
+                 if (keys[(int)Scancode.ScancodeS] != 0) camPos = camPos - forward * moveSpeed;
+                 if (keys[(int)Scancode.ScancodeA] != 0) camPos = camPos - right * moveSpeed;
+                 if (keys[(int)Scancode.ScancodeD] != 0) camPos = camPos +  right * moveSpeed;
+
+                 if (isGliding && stamina > 0f && !staminaExhausted)
+                 {
+                     verticalVel = Math.Max(verticalVel - 12f * dt, -3.2f);
+                     stamina = Math.Max(0f, stamina - 0.14f * dt);
+                     if (stamina <= 0f)
                      {
-                         byte R = (byte)(n * 255);
-                         byte G = (byte)(n * 255);
-                         byte B = (byte)(n * 255);
-                         byte b  = (byte)(n * 255);
-                        color = Framebuffer.PackColor(b, b, b);
-                         
+                         isGliding = false;
+                         staminaExhausted = true;
                      }
-                     else
+                 }
+                 else
+                 {
+                     verticalVel -= 32f * dt;
+                     if (isGrounded && !sprinting)
                      {
-                         if (n < 0.38) color = Framebuffer.PackColor(20, 60, 145);
-                         else if (n < 0.44) color = Framebuffer.PackColor(40, 115, 200);
-                         else if (n < 0.48) color = Framebuffer.PackColor(225, 205, 145);
-                         else if (n < 0.68) color = Framebuffer.PackColor(65, 155, 65);
-                         else if (n < 0.82) color = Framebuffer.PackColor(120, 115, 110);
-                         else color = Framebuffer.PackColor(245, 248, 255);
+                         stamina = Math.Min(maxStamina, stamina + 0.35f * dt);
+                         if (stamina >= maxStamina) staminaExhausted = false;
                      }
-                     
-                     fb.FillBlock2x2(px, py, color);
+
+                 }
+                 camPos.Y += verticalVel * dt;
+                 float groundY = TerrainMesh.SampleHeight(perlin, camPos.X, camPos.Z, scale, ocataves, ridgeMode, heightScale, seaLevel) + eyeHeight;
+                 if (camPos.Y <= groundY)
+                 {
+                     camPos.Y = groundY;
+                     verticalVel = 0f;
+                     isGrounded = true;
+                     isGliding = false;
+                 }
+                 else
+                 {
+                     isGrounded = false;
+                 }
+                 if (keys[(int)Scancode.ScancodeZ] != 0)
+                 {
+                     seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
+                     needsRebuild = true;
+                 }
+
+                 if (keys[(int)Scancode.ScancodeX] != 0)
+                 {
+                     seaLevel  = Math.Clamp(seaLevel + 0.15f * dt, 0.1f, 0.8f);
+                     needsRebuild = true;
+                 }
+
+                 if (needsRebuild)
+                 {
+                     terrain.GenerateMesh(perlin, camGridX, camGridZ, scale, ocataves, ridgeMode, heightScale, seaLevel);
+                     lastGridX = camGridX;
+                     lastGridZ = camGridZ;
+                     needsRebuild = false;
                  }
                  
+                 fb.Clear(Framebuffer.PackColor(135, 195, 245));
+                 terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
+                 if (stamina < maxStamina || isGliding) fb.DrawStaminaWheel(460, 260, stamina, maxStamina);
+             }
+             else
+             {
+                 if (keys[(int)Scancode.ScancodeW] != 0) offsetZ -= 140.0 * scale * dt;
+                 if (keys[(int)Scancode.ScancodeS] != 0) offsetZ += 140.0 * scale * dt;
+                 if (keys[(int)Scancode.ScancodeA] != 0) offsetX -= 140.0 * scale * dt;
+                 if (keys[(int)Scancode.ScancodeD] != 0) offsetX += 140.0 * scale * dt;
 
-                
+
+                 for (int py = 0; py < height - 1; py += 2)
+                 {
+
+                     for (int px = 0; px < width - 1; px += 2)
+                     {
+
+                         double n = ridgeMode
+                             ? perlin.RidgeNoise(px * scale + offsetX, py * scale + offsetZ, sliceZ, ocataves)
+                             : perlin.FractalNoise(px * scale + offsetX, py * scale + offsetZ, sliceZ, ocataves);
+                         uint color;
+                         if (!biomeColors)
+                         {
+                             byte R = (byte)(n * 255);
+                             byte G = (byte)(n * 255);
+                             byte B = (byte)(n * 255);
+                             byte b = (byte)(n * 255);
+                             color = Framebuffer.PackColor(b, b, b);
+
+                         }
+                         else
+                         {
+                             if (n < 0.38) color = Framebuffer.PackColor(20, 60, 145);
+                             else if (n < 0.44) color = Framebuffer.PackColor(40, 115, 200);
+                             else if (n < 0.48) color = Framebuffer.PackColor(225, 205, 145);
+                             else if (n < 0.68) color = Framebuffer.PackColor(65, 155, 65);
+                             else if (n < 0.82) color = Framebuffer.PackColor(120, 115, 110);
+                             else color = Framebuffer.PackColor(245, 248, 255);
+
+
+                         }
+
+                         fb.FillBlock2x2(px, py, color);
+
+
+                     }
+
+
+
+                 }
              }
 
              fixed (uint* ptr = fb.Pixels)
