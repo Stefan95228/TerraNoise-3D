@@ -36,6 +36,7 @@ unsafe class Program
          float camPitch = -.35f;
          Vec3 sunDir = new Vec3(0.5f, 0.8f, -0.3f).Normalize();
          var terrain = new TerrainMesh();
+         var shrines = new ShrineManager();
          var sw = Stopwatch.StartNew();
          double lastTime = 0.0;
          int lastGridX = int.MaxValue;
@@ -69,6 +70,7 @@ unsafe class Program
                          seed = rng.Next();
                          perlin = new PerlinNoise(256, seed);
                          needsRebuild = true;
+                         shrines.ResetShrines();
                      }
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeT) animateZ = !animateZ;
                      if (ev.Key.Keysym.Scancode == Scancode.ScancodeC) biomeColors = !biomeColors;
@@ -164,6 +166,12 @@ unsafe class Program
                  {
                      isGrounded = false;
                  }
+
+                 if (shrines.UpdateShrines(perlin, seed, camPos, ocataves, scale, ridgeMode, heightScale, seaLevel))
+                 {
+                     maxStamina += 0.15f;
+                     stamina = maxStamina;
+                 }
                  if (keys[(int)Scancode.ScancodeZ] != 0)
                  {
                      seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
@@ -186,6 +194,7 @@ unsafe class Program
                  
                  fb.Clear(Framebuffer.PackColor(135, 195, 245));
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
+                 shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, (float)now);
                  if (stamina < maxStamina || isGliding) fb.DrawStaminaWheel(460, 260, stamina, maxStamina);
              }
              else

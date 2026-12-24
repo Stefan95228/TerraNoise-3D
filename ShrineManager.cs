@@ -16,7 +16,7 @@ public class ShrineManager
              float wx = regionX * 60f + (float)(regionRNG.NextDouble() * 50.0 + 5.0);
              float wz = regionZ * 60f + (float)(regionRNG.NextDouble() * 50.0 + 5.0);
              float groundY = TerrainMesh.SampleHeight(perlin, wx, wz, scale, ocataves, ridgeMode, heightScale, seaLevel);
-             if (groundY <= 0.3f)
+             if (groundY <= 0.05f)
              {
                  shrinePos = default;
                  isActivated = false;
@@ -25,20 +25,20 @@ public class ShrineManager
              else
              {
                  shrinePos = new Vec3(wx, groundY, wz);
-                 isActivated = true;
+                 isActivated = _activatedShrines.Contains((regionX, regionZ));
                  return true;
              }
              
 
          }
 
-    public void UpdateShrines(PerlinNoise perlin, int seed, Vec3 camPos, int ocataves, double scale, bool ridgeMode, float heightScale, float seaLevel)
+    public bool UpdateShrines(PerlinNoise perlin, int seed, Vec3 camPos, int ocataves, double scale, bool ridgeMode, float heightScale, float seaLevel)
     {
         int playerlocX = (int)MathF.Floor(camPos.X / 60f);
         int playerlocZ = (int)MathF.Floor(camPos.Z / 60f);
-        for (int rz = 0; rz < playerlocZ; rz++)
+        for (int rz = playerlocZ - 1; rz <= playerlocZ + 1; rz++)
         {
-            for (int rx = 0; rx < playerlocX; rx++)
+            for (int rx = playerlocX - 1; rx <= playerlocX + 1; rx++)
             {
                 if ((TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel, out Vec3 shrinePos,  out bool isActivated) && !isActivated))
                 {
@@ -68,7 +68,7 @@ public class ShrineManager
         Vec3 ca = TerrainMesh.ToCameraSpace(a, camPos, camYaw, camPitch);
         Vec3 cb = TerrainMesh.ToCameraSpace(b, camPos, camYaw, camPitch);
         Vec3 cc = TerrainMesh.ToCameraSpace(c, camPos, camYaw, camPitch);
-        if (c.Z <= 0.5f || cb.Z <= 0.5f || cc.Z <= 0.5f)
+        if (ca.Z <= 0.5f || cb.Z <= 0.5f || cc.Z <= 0.5f)
             return;
         int x0 = (int)((ca.X / ca.Z) * 420f + fb.Width / 2f);
         int y0 = (int)((-ca.Y / ca.Z) * 420f + fb.Height / 2f);
@@ -83,9 +83,9 @@ public class ShrineManager
     {
         int playerlocX = (int)MathF.Floor(camPos.X / 60f);
         int playerlocZ = (int)MathF.Floor(camPos.Z / 60f);
-        for (int rz = 0; rz < playerlocZ; rz++)
+        for (int rz = playerlocZ - 1; rz <= playerlocZ + 1; rz++)
         {
-            for (int rx = 0; rx < playerlocX; rx++)
+            for (int rx = playerlocX - 1; rx <= playerlocX + 1; rx++)
             {
                 if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
                         out Vec3 shrinePos, out bool isActivated))
@@ -108,6 +108,27 @@ public class ShrineManager
                 DrawWorld(fb, camPos, camYaw, camPitch, b2, t3, b3, stoneColor);
                 DrawWorld(fb, camPos, camYaw, camPitch, b3, t3, t0, stoneColor);
                 DrawWorld(fb, camPos, camYaw, camPitch, b3, t0, b0, stoneColor);
+                DrawWorld(fb, camPos, camYaw, camPitch, t0, t1, t2, stoneColor);
+                DrawWorld(fb, camPos, camYaw, camPitch, t0, t2, t3, stoneColor);
+                
+                float centerY = shrinePos.Y + 6.0f + MathF.Sin(time * 3f) * 0.35f;
+
+                uint glowColor  = isActivated ? Framebuffer.PackColor(40, 235, 255) : Framebuffer.PackColor(30, 145, 30);
+                
+                Vec3 topTip = new Vec3(shrinePos.X, centerY + 1.1f, shrinePos.Z );
+                Vec3 botTip = new Vec3(shrinePos.X, centerY - 1.1f, shrinePos.Z );
+
+                for (int k = 0; k < 4; k++)
+                {
+                    float a0 = time * 2f + k * MathF.PI * 0.5f;
+                    float a1 = a0 + MathF.PI * 0.5f;
+                    
+                    Vec3 r0 = new Vec3(shrinePos.X + MathF.Cos(a0) * 0.75f, centerY, shrinePos.Z + MathF.Sin(a0) * 0.75f);
+                    Vec3 r1 = new Vec3(shrinePos.X + MathF.Cos(a1) * 0.75f, centerY, shrinePos.Z + MathF.Sin(a1) * 0.75f);
+                    
+                    DrawWorld(fb, camPos, camYaw, camPitch, r0, r1, topTip, glowColor);
+                    DrawWorld(fb, camPos, camYaw, camPitch, r1, r0,botTip, glowColor);
+                }
 
             }
         }
