@@ -113,7 +113,7 @@ public class ShrineManager
                 
                 float centerY = shrinePos.Y + 6.0f + MathF.Sin(time * 3f) * 0.35f;
 
-                uint glowColor  = isActivated ? Framebuffer.PackColor(40, 235, 255) : Framebuffer.PackColor(30, 145, 30);
+                uint glowColor  = isActivated ? Framebuffer.PackColor(40, 235, 255) : Framebuffer.PackColor(255, 145, 30);
                 
                 Vec3 topTip = new Vec3(shrinePos.X, centerY + 1.1f, shrinePos.Z );
                 Vec3 botTip = new Vec3(shrinePos.X, centerY - 1.1f, shrinePos.Z );
@@ -133,5 +133,31 @@ public class ShrineManager
             }
         }
     }
+
+    public List<(float anglediff, bool isActivated)> GetShrines(PerlinNoise perlin, int seed, Vec3 camPos, float camYaw,
+        double scale, int ocataves, bool ridgeMode, float heightScale, float seaLevel)
+    {
+        var bearings = new List<(float anglediff, bool isActivated)>();
+        int playerlocX = (int)MathF.Floor(camPos.X / 60f);
+        int playerlocZ = (int)MathF.Floor(camPos.Z / 60f);
+        for (int rz = playerlocZ - 2; rz <= playerlocZ + 2; rz++)
+        {
+            for (int rx = playerlocX - 2; rx <= playerlocX + 2; rx++)
+            {
+                if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
+                        out Vec3 shrinePos, out bool isActivated))
+                    continue;
+                float dx = shrinePos.X - camPos.X;
+                float dz =  shrinePos.Z - camPos.Z;
+                float targetAngle = MathF.Atan2(dx, dz);
+                float difference = targetAngle - camYaw;
+                difference = MathF.IEEERemainder(difference, 2f * MathF.PI);
+                bearings.Add((difference, isActivated));
+            }
+        }
+        return bearings;
+    }
+    
+    
     
 }

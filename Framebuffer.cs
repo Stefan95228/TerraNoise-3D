@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Reflection.Emit;
+
 namespace TerraNoise3D;
 
 public class Framebuffer
@@ -128,6 +131,107 @@ public class Framebuffer
 
         
     }
-    
 
+    public void DrawRect(int x, int y, int w, int h, uint color)
+    {
+       
+        for (int py = y; py < y + h; py++)
+        {
+            for (int px = x; px < x + w; px++)
+            {
+                if (px >= 0 && px < Width && py >= 0 && py < Height)
+                {
+                    Pixels[py * Width + px] = color;
+                }
+            }
+        }
+        
+    }
+    static readonly string[] Font3x5 = {"111101101101111", "010110010010111","111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111"};
+
+    
+     public void DrawDigit(int digit, int x, int y, int scale, uint color)
+    {
+        for (int row = 0; row < 5; row++)
+        {
+            for (int col = 0; col < 3; col++)
+            {
+                if (Font3x5[digit][row * 3 + col] == '1')
+                {
+                    DrawRect(x + col * scale , y + row * scale, scale, scale, color);
+                }
+            }
+        }
+    }
+
+    public void DrawNumber(int number, int x, int y, int scale, uint color)
+    {
+        string s = number.ToString();
+        for (int i = 0; i < s.Length; i++)
+        {
+            int d = s[i] - '0';
+            DrawDigit(d, x + i * (4 * scale), y, scale, color);
+        }
+    }
+
+    private static string GetGlyph3x5(char c)
+    {
+        if (c >= '0' && c <= '9')
+            return Font3x5[c - '0'];
+        return char.ToUpperInvariant(c)
+            switch 
+            {
+                'A' => "010101111101101", 'B' => "110101110101110", 'C' => "111100100100111", 'D' => "110101101101110", 'E' => "111100111100111", 'F' => "111100111100100", 'G' => "111100101101111",
+                'H' => "101101111101101", 'I' => "111010010010111", 'L' =>"100100100100111", 'M' => "101111111101101", 'N' => "111101101101101",
+                'O' => "111101101101111", 'P' => "111101111100100", 'R' => "110101110101101", 'S' => "111100111001111", 'T' => "111010010010010",
+                'U' => "101101101101111", 'V' => "101101101101010", 'W' => "101101111111101", 'Y' => "101101010010010", _ => "000000000000000"
+            };
+    }
+
+    public void DrawText(string text, int x, int y, int scale, uint color)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            string glyph = GetGlyph3x5(text[i]);
+            for (int row = 0; row < 5; row++)
+            {
+                for (int col = 0; col < 3; col++)
+                {
+                    if (glyph[row * 3 + col] == '1')
+                    {
+                        DrawRect(x + i * (4 * scale) + col * scale, y + row * scale, scale, scale, color);
+                    }
+                }
+            }
+        }
+    }
+
+    public void DrawHorizonCompass(float camYaw, List<(float angledDiff, bool isActivated)> shrinesBearings)
+    {
+        DrawRect(240, 16, 320, 22, PackColor(20, 28, 38));
+        DrawRect(399, 14, 2, 26, PackColor(240, 245, 255));
+        var cardinals = new (string Label, float angle)[]
+            { ("N", 0f), ("E", MathF.PI * 0.5f), ("S", MathF.PI), ("W", -MathF.PI * 0.5f) };
+        foreach (var (label, dirAngle) in cardinals)
+        {
+            float difference = dirAngle - camYaw;
+            difference = MathF.IEEERemainder(difference, 2f * MathF.PI);
+            if (MathF.Abs(difference) <= 1.1f)
+            {
+                int tx = 400 + (int)((difference / 1.1f) * 150f);
+                DrawText(label, tx - 3, 22, 2, PackColor(210, 220, 235));
+                
+            }
+        }
+
+        foreach (var (angleDiff, isActivated) in shrinesBearings)
+        {
+            float clamped = Math.Clamp(angleDiff, -1.1f, 1.1f);
+            int mx = 400 + (int)((clamped / 1.1f) * 150f);
+            uint col = isActivated ? PackColor(40, 235, 255) : PackColor(255, 145, 30);
+            DrawRect(mx - 3, 24, 6, 6, col);
+            
+
+        }
+    }
 }

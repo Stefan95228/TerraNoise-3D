@@ -195,6 +195,12 @@ unsafe class Program
                  fb.Clear(Framebuffer.PackColor(135, 195, 245));
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
                  shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, (float)now);
+                 var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
+                     heightScale, seaLevel);
+                 fb.DrawHorizonCompass(camYaw, bearings);
+                 fb.DrawText("SHRINES", 16, 16, 2, Framebuffer.PackColor(255, 220, 90));
+                 fb.DrawNumber(shrines.ActiveShrineCount, 136, 16, 2, Framebuffer.PackColor(255, 245, 200));
+                 fb.DrawText(ridgeMode ? "RIDGE" : "FBM", 16, 34, 2, Framebuffer.PackColor(220, 235, 250));
                  if (stamina < maxStamina || isGliding) fb.DrawStaminaWheel(460, 260, stamina, maxStamina);
              }
              else
