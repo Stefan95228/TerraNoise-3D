@@ -22,7 +22,7 @@ public class TerrainMesh
         }
     }
 
-    private static Vec3 ToCameraSpace(Vec3 v, Vec3 camPos, float camYaw, float camPitch)
+    public static Vec3 ToCameraSpace(Vec3 v, Vec3 camPos, float camYaw, float camPitch)
     {
         Vec3 d = v - camPos;
         float cosY = MathF.Cos(-camYaw), sinY = MathF.Sin(-camYaw);
