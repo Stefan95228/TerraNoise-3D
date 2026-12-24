@@ -7,7 +7,8 @@ public class ShrineManager
     public int ActiveShrineCount => _activatedShrines.Count;
     public void ResetShrines() => _activatedShrines.Clear();
     
-    public  bool TryToGetShrineInRegion(PerlinNoise perlin, int seed, int regionX, int regionZ, double scale,
+    
+    public  bool TryToGetShrineInRegion(PerlinNoise perlin, int seed, int regionX, int regionZ, double scale,  
              int ocataves, bool ridgeMode, float heightScale, float seaLevel, out Vec3 shrinePos, out bool isActivated)
          {
              int hash = HashCode.Combine(seed, regionX, regionZ);
@@ -40,7 +41,7 @@ public class ShrineManager
         {
             for (int rx = playerlocX - 1; rx <= playerlocX + 1; rx++)
             {
-                if ((TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel, out Vec3 shrinePos,  out bool isActivated) && !isActivated))
+                if ((TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves,  ridgeMode, heightScale, seaLevel, out Vec3 shrinePos, out bool isActivated)))
                 {
                     float dx = camPos.X - shrinePos.X;
                     float dz = camPos.Z - shrinePos.Z;
@@ -62,14 +63,17 @@ public class ShrineManager
 
     }
 
-    private void DrawWorld(Framebuffer fb, Vec3 camPos, float camYaw, float camPitch, Vec3 a, Vec3 b, Vec3 c,
-        uint color)
+    private void DrawWorld(Framebuffer fb, Vec3 camPos, float camYaw, float camPitch, Vec3 a, Vec3 b, Vec3 c, Vec3 sunDir,
+        byte r, byte g, byte bShade, bool emmisive = false)
     {
         Vec3 ca = TerrainMesh.ToCameraSpace(a, camPos, camYaw, camPitch);
         Vec3 cb = TerrainMesh.ToCameraSpace(b, camPos, camYaw, camPitch);
         Vec3 cc = TerrainMesh.ToCameraSpace(c, camPos, camYaw, camPitch);
+        Vec3 normal = Vec3.Cross(b - a, c - a).Normalize();
         if (ca.Z <= 0.5f || cb.Z <= 0.5f || cc.Z <= 0.5f)
             return;
+       float light = emmisive ? 1.0f : Math.Clamp(Vec3.Dot(normal, sunDir), 0.35f, 1.0f);
+        uint shadedColor = Framebuffer.PackColor((byte)( r * light), (byte)( g * light), (byte)(bShade * light));
         int x0 = (int)((ca.X / ca.Z) * 420f + fb.Width / 2f);
         int y0 = (int)((-ca.Y / ca.Z) * 420f + fb.Height / 2f);
         int x1 = (int)((cb.X / cb.Z) * 420f + fb.Width / 2f);
@@ -77,9 +81,9 @@ public class ShrineManager
         int x2 = (int)((cc.X / cc.Z) * 420f + fb.Width / 2f);
         int y2 = (int)((-cc.Y / cc.Z) * 420f + fb.Height / 2f);
 
-        fb.DrawTriangle(x0, y0, ca.Z, x1, y1, cb.Z, x2, y2, cc.Z, color);
+        fb.DrawTriangle(x0, y0, ca.Z, x1, y1, cb.Z, x2, y2, cc.Z, shadedColor);
     }
-    public void DrawShrines(Framebuffer fb, PerlinNoise perlin, int seed, Vec3 camPos, float camYaw, float camPitch, bool ridgeMode, float heightScale, float seaLevel, int ocataves, double scale, float time)
+    public void DrawShrines(Framebuffer fb, PerlinNoise perlin, int seed, Vec3 camPos, float camYaw, float camPitch, bool ridgeMode, float heightScale, float seaLevel, int ocataves, double scale, Vec3 sunDir,  float time)
     {
         int playerlocX = (int)MathF.Floor(camPos.X / 60f);
         int playerlocZ = (int)MathF.Floor(camPos.Z / 60f);
@@ -87,8 +91,7 @@ public class ShrineManager
         {
             for (int rx = playerlocX - 1; rx <= playerlocX + 1; rx++)
             {
-                if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
-                        out Vec3 shrinePos, out bool isActivated))
+                if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale,  ocataves, ridgeMode, heightScale, seaLevel, out Vec3 shrinePos, out bool isActivated))
                     continue;
                 uint stoneColor = Framebuffer.PackColor(5, 80, 90);
                 Vec3 b0 = new Vec3(shrinePos.X + 1f, shrinePos.Y, shrinePos.Z - 1f);
@@ -100,16 +103,16 @@ public class ShrineManager
                 Vec3 t2 = new Vec3(shrinePos.X - 0.6f, shrinePos.Y + 4.5f, shrinePos.Z + 0.6f);
                 Vec3 t3 = new Vec3(shrinePos.X + 0.6f, shrinePos.Y + 4.5f, shrinePos.Z + 0.6f);
                 
-                DrawWorld(fb, camPos, camYaw, camPitch, b0, t0, t1, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b0, t1, b1, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b1, t1, t2, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b1, t2, b2, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b2, t2, t3, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b2, t3, b3, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b3, t3, t0, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, b3, t0, b0, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, t0, t1, t2, stoneColor);
-                DrawWorld(fb, camPos, camYaw, camPitch, t0, t2, t3, stoneColor);
+                DrawWorld(fb, camPos, camYaw, camPitch, b0, t0, t1, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b0, t1, b1, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b1, t1, t2, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b1, t2, b2, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b2, t2, t3, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b2, t3, b3, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b3, t3, t0, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, b3, t0, b0, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, t0, t1, t2, sunDir, 155, 160, 170);
+                DrawWorld(fb, camPos, camYaw, camPitch, t0, t2, t3, sunDir, 155, 160, 170);
                 
                 float centerY = shrinePos.Y + 6.0f + MathF.Sin(time * 3f) * 0.35f;
 
@@ -122,12 +125,14 @@ public class ShrineManager
                 {
                     float a0 = time * 2f + k * MathF.PI * 0.5f;
                     float a1 = a0 + MathF.PI * 0.5f;
+                    (byte cr, byte cg, byte cb) =
+                        isActivated ? ((byte)40, (byte)235, (byte)255) : ((byte)255, (byte)145, (byte)30);
                     
                     Vec3 r0 = new Vec3(shrinePos.X + MathF.Cos(a0) * 0.75f, centerY, shrinePos.Z + MathF.Sin(a0) * 0.75f);
                     Vec3 r1 = new Vec3(shrinePos.X + MathF.Cos(a1) * 0.75f, centerY, shrinePos.Z + MathF.Sin(a1) * 0.75f);
                     
-                    DrawWorld(fb, camPos, camYaw, camPitch, r0, r1, topTip, glowColor);
-                    DrawWorld(fb, camPos, camYaw, camPitch, r1, r0,botTip, glowColor);
+                    DrawWorld(fb, camPos, camYaw, camPitch, r0, r1, topTip, sunDir, cr, cg, cb, emmisive: true);
+                    DrawWorld(fb, camPos, camYaw, camPitch, r1, r0, botTip, sunDir, cr, cg, cb, emmisive: true);
                 }
 
             }
@@ -135,7 +140,7 @@ public class ShrineManager
     }
 
     public List<(float anglediff, bool isActivated)> GetShrines(PerlinNoise perlin, int seed, Vec3 camPos, float camYaw,
-        double scale, int ocataves, bool ridgeMode, float heightScale, float seaLevel)
+        double scale, int ocataves, bool ridgeMode, float heightScale, float seaLevel )
     {
         var bearings = new List<(float anglediff, bool isActivated)>();
         int playerlocX = (int)MathF.Floor(camPos.X / 60f);
@@ -144,8 +149,8 @@ public class ShrineManager
         {
             for (int rx = playerlocX - 2; rx <= playerlocX + 2; rx++)
             {
-                if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
-                        out Vec3 shrinePos, out bool isActivated))
+                
+                if (!TryToGetShrineInRegion(perlin, seed, rx, rz, scale,  ocataves, ridgeMode, heightScale, seaLevel, out Vec3 shrinePos, out bool isActivated))
                     continue;
                 float dx = shrinePos.X - camPos.X;
                 float dz =  shrinePos.Z - camPos.Z;
