@@ -37,6 +37,7 @@ unsafe class Program
          Vec3 sunDir = new Vec3(0.5f, 0.8f, -0.3f).Normalize();
          var terrain = new TerrainMesh();
          var shrines = new ShrineManager();
+         var nature = new  NatureManager();
          var sw = Stopwatch.StartNew();
          double lastTime = 0.0;
          int lastGridX = int.MaxValue;
@@ -172,6 +173,7 @@ unsafe class Program
                      maxStamina += 0.15f;
                      stamina = maxStamina;
                  }
+                 nature.UpdateNature(perlin, seed, ref camPos, camYaw, scale, ocataves, ridgeMode, heightScale, seaLevel, ref stamina, maxStamina, ref staminaExhausted, dt);
                  if (keys[(int)Scancode.ScancodeZ] != 0)
                  {
                      seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
@@ -195,6 +197,7 @@ unsafe class Program
                  fb.Clear(Framebuffer.PackColor(135, 195, 245));
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
                  shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, sunDir, (float)now);
+                 nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, scale, ocataves, sunDir, (float)now);
                  var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
                      heightScale, seaLevel);
                  fb.DrawHorizonCompass(camYaw, bearings);

@@ -63,7 +63,7 @@ public class ShrineManager
 
     }
 
-    private void DrawWorld(Framebuffer fb, Vec3 camPos, float camYaw, float camPitch, Vec3 a, Vec3 b, Vec3 c, Vec3 sunDir,
+    public static void DrawWorld(Framebuffer fb, Vec3 camPos, float camYaw, float camPitch, Vec3 a, Vec3 b, Vec3 c, Vec3 sunDir,
         byte r, byte g, byte bShade, bool emmisive = false)
     {
         Vec3 ca = TerrainMesh.ToCameraSpace(a, camPos, camYaw, camPitch);
@@ -116,7 +116,7 @@ public class ShrineManager
                 
                 float centerY = shrinePos.Y + 6.0f + MathF.Sin(time * 3f) * 0.35f;
 
-                uint glowColor  = isActivated ? Framebuffer.PackColor(40, 235, 255) : Framebuffer.PackColor(255, 145, 30);
+                
                 
                 Vec3 topTip = new Vec3(shrinePos.X, centerY + 1.1f, shrinePos.Z );
                 Vec3 botTip = new Vec3(shrinePos.X, centerY - 1.1f, shrinePos.Z );
