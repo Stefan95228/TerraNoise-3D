@@ -14,28 +14,32 @@ public class NatureManager
         for (var rz = playerlocZ - 2; rz <= playerlocZ + 2; rz++)
         for (var rx = playerlocX - 2; rx <= playerlocX + 2; rx++)
         {
-            if (TryToGetTreeInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
-                    out var treePos, out var treeScale))
+            for (int t = 0; t < 6; t++)
             {
-                var dx = camPos.X - treePos.X;
-                var dz = camPos.Z - treePos.Z;
-                if (dx * dx + dz * dz <= 0.85f * 0.85f)
+                if (TryToGetTreeInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
+                        t, out var treePos, out var treeScale))
                 {
-                    var distance = MathF.Sqrt(dx * dx + dz * dz);
-                    if (distance > 0.001f)
+                    var dx = camPos.X - treePos.X;
+                    var dz = camPos.Z - treePos.Z;
+                    if (dx * dx + dz * dz <= 0.85f * 0.85f)
                     {
-                        camPos.X = treePos.X + dx / distance * 0.85f;
-                        camPos.Z = treePos.Z + dz / distance * 0.85f;
+                        var distance = MathF.Sqrt(dx * dx + dz * dz);
+                        if (distance > 0.001f)
+                        {
+                            camPos.X = treePos.X + dx / distance * 0.85f;
+                            camPos.Z = treePos.Z + dz / distance * 0.85f;
+                        }
                     }
                 }
             }
+            
             if (TryToGetCampFireInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
                     out var campPos))
             {
                 var cdx = camPos.X - campPos.X;
                 var cdz = camPos.Z - campPos.Z;
 
-                if (cdx * cdx + cdz * cdz <= 0.85f * 0.85f)
+                if (cdx * cdx + cdz * cdz <= 5.0f * 5.0f)
                 {
                     stamina = Math.Min(maxStamina, stamina + 0.85f * dt);
                     if (stamina >= maxStamina)
@@ -47,9 +51,9 @@ public class NatureManager
     }
 
     public bool TryToGetTreeInRegion(PerlinNoise perlin, int seed, int regionX, int regionZ, double scale,
-        int ocataves, bool ridgeMode, float heightScale, float seaLevel, out Vec3 treePos, out float treeScale)
+        int ocataves, bool ridgeMode, float heightScale, float seaLevel, int treeAmount,  out Vec3 treePos, out float treeScale)
     {
-        var hash = HashCode.Combine(seed, regionX, regionZ);
+        var hash = HashCode.Combine(seed, regionX, regionZ, treeAmount);
         var regionRNG = new Random(hash);
 
         var wx = regionX * 24f + (float)(regionRNG.NextDouble() * 20.0 + 2.0);
@@ -61,10 +65,15 @@ public class NatureManager
             treeScale = default;
             return false;
         }
+       
+        
+            treePos = new Vec3(wx, groundY, wz);
+            treeScale = 0.8f + (float)(regionRNG.NextDouble() * 0.6f);
+            return true;
+        
+       
 
-        treePos = new Vec3(wx, groundY, wz);
-        treeScale = 0.8f + (float)(regionRNG.NextDouble() * 0.6f);
-        return true;
+        
     }
 
     public bool TryToGetCampFireInRegion(PerlinNoise perlin, int seed, int regionX, int regionZ, double scale,
@@ -74,9 +83,14 @@ public class NatureManager
         var RegionRNG = new Random(HashCode.Combine(seed, regionX, regionZ, 999));
         var cfx = regionX * 24f + (float)(RegionRNG.NextDouble() * 20.0f + 2.0f);
         var cfz = regionZ * 24f + (float)(RegionRNG.NextDouble() * 20.0f + 2.0f);
+        float h1 = TerrainMesh.SampleHeight(perlin, cfx + 3.0f, cfz, scale, ocataves, ridgeMode, heightScale, seaLevel);
+        float h2 = TerrainMesh.SampleHeight(perlin, cfx - 3.0f, cfz, scale, ocataves, ridgeMode, heightScale, seaLevel);
+        float h3 = TerrainMesh.SampleHeight(perlin, cfx, cfz + 3.0f, scale, ocataves, ridgeMode, heightScale, seaLevel);
+        float h4 = TerrainMesh.SampleHeight(perlin, cfx, cfz - 3.0f, scale, ocataves, ridgeMode, heightScale, seaLevel);
         var groundYcf = TerrainMesh.SampleHeight(perlin, cfx, cfz, scale, ocataves, ridgeMode, heightScale, seaLevel);
-        var hasCampfire = RegionRNG.NextDouble() < 0.20 && groundYcf >= 0.4f && groundYcf <= 4.0f;
-        if (!hasCampfire)
+        var hasCampfire = RegionRNG.NextDouble() < 0.65 && groundYcf >= 0.15f && groundYcf <= 4.0f;
+        bool isOpeningClear = MathF.Abs(h1 - groundYcf) < 1.1f && MathF.Abs(h2 - groundYcf) < 1.1f && MathF.Abs(h3 - groundYcf) < 1.1f  && MathF.Abs(h4 - groundYcf) < 1.1f && h1 >= 0.10f && h2 >= 0.10f && h3 >= 0.10f && h4 >= 0.10f;
+        if (!hasCampfire || !isOpeningClear)
         {
             campPos = default;
             return false;
@@ -87,18 +101,19 @@ public class NatureManager
     }
 
 
-    public void DrawNature(Framebuffer fb, PerlinNoise perlin, int seed, Vec3 camPos, float camYaw, float camPitch,
-        bool ridgeMode, float heightScale, float seaLevel, double scale, int ocataves, Vec3 sunDir, float time)
+    public void DrawNature(Framebuffer fb, PerlinNoise perlin, int seed, Vec3 camPos, float camYaw, float camPitch,  
+        bool ridgeMode, float heightScale, float seaLevel, double scale, int ocataves, Vec3 sunDir, float time, float groundY)
     {
         var playerlocX = (int)MathF.Floor(camPos.X / 24f);
         var playerlocZ = (int)MathF.Floor(camPos.Z / 24f);
         for (var rz = playerlocZ - 2; rz <= playerlocZ + 2; rz++)
         for (var rx = playerlocX - 2; rx <= playerlocX + 2; rx++)
         {
-
-
-            if (TryToGetTreeInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
-                    out var treePos, out var treeScale))
+            groundY = TerrainMesh.SampleHeight(perlin, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel);
+            for (int t = 0; t < 6; t++)
+            {
+                 if (TryToGetTreeInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,
+                    t, out var treePos, out var treeScale))
             {
                 var w = 0.22f * treeScale;
                 var trunkTop = treePos.Y + 2.0f * treeScale;
@@ -135,18 +150,56 @@ public class NatureManager
                 ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, l2, l3, lowPeak, sunDir, 35, 115, 45);
                 ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, l3, l0, lowPeak, sunDir, 35, 115, 45);
 
-                var upY = treePos.Y + 3.2f * treeScale;
-                var uw = 1.0f * treeScale;
-                var u0 = new Vec3(treePos.X + uw, upY, treePos.Z - uw);
-                var u1 = new Vec3(treePos.X - uw, upY, treePos.Z - uw);
-                var u2 = new Vec3(treePos.X - uw, upY, treePos.Z + uw);
-                var u3 = new Vec3(treePos.X + uw, upY, treePos.Z + uw);
-                var highPeak = new Vec3(treePos.X, treePos.Y + 5.6f * treeScale, treePos.Z);
+                if (treePos.Y > 4.5f)
+                {
+                    var upY = treePos.Y + 3.2f * treeScale;
+                    var uw = 1.0f * treeScale;
+                    var u0 = new Vec3(treePos.X + uw, upY, treePos.Z - uw);
+                    var u1 = new Vec3(treePos.X - uw, upY, treePos.Z - uw);
+                    var u2 = new Vec3(treePos.X - uw, upY, treePos.Z + uw);
+                    var u3 = new Vec3(treePos.X + uw, upY, treePos.Z + uw);
+                    var highPeak = new Vec3(treePos.X, treePos.Y + 5.6f * treeScale, treePos.Z);
 
-                ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u0, u1, highPeak, sunDir, 50, 140, 55);
-                ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u1, u2, highPeak, sunDir, 50, 140, 55);
-                ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u2, u3, highPeak, sunDir, 50, 140, 55);
-                ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u3, u0, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u0, u1, highPeak, sunDir, 245, 248, 255);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u1, u2, highPeak, sunDir, 245, 248, 255);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u2, u3, highPeak, sunDir, 245, 248, 255);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u3, u0, highPeak, sunDir, 245, 248, 255);
+                }
+                else if (groundY < 0.8f || groundY > 6.5)
+                {
+                    var upY = treePos.Y + 3.2f * treeScale;
+                    var uw = 1.0f * treeScale;
+                    var u0 = new Vec3(treePos.X + uw, upY, treePos.Z - uw);
+                    var u1 = new Vec3(treePos.X - uw, upY, treePos.Z - uw);
+                    var u2 = new Vec3(treePos.X - uw, upY, treePos.Z + uw);
+                    var u3 = new Vec3(treePos.X + uw, upY, treePos.Z + uw);
+                    var highPeak = new Vec3(treePos.X, treePos.Y + 5.6f * treeScale, treePos.Z);
+
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u0, u1, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u1, u2, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u2, u3, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u3, u0, highPeak, sunDir, 50, 140, 55);
+                }
+                else
+                {
+                    var upY = treePos.Y + 3.2f * treeScale;
+                    var uw = 1.0f * treeScale;
+                    var u0 = new Vec3(treePos.X + uw, upY, treePos.Z - uw);
+                    var u1 = new Vec3(treePos.X - uw, upY, treePos.Z - uw);
+                    var u2 = new Vec3(treePos.X - uw, upY, treePos.Z + uw);
+                    var u3 = new Vec3(treePos.X + uw, upY, treePos.Z + uw);
+                    var highPeak = new Vec3(treePos.X, treePos.Y + 5.6f * treeScale, treePos.Z);
+
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u0, u1, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u1, u2, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u2, u3, highPeak, sunDir, 50, 140, 55);
+                    ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, u3, u0, highPeak, sunDir, 50, 140, 55);
+                }
+
+               
+                
+                
+            }
             }
 
             if (TryToGetCampFireInRegion(perlin, seed, rx, rz, scale, ocataves, ridgeMode, heightScale, seaLevel,

@@ -197,7 +197,7 @@ unsafe class Program
                  fb.Clear(Framebuffer.PackColor(135, 195, 245));
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
                  shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, sunDir, (float)now);
-                 nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, scale, ocataves, sunDir, (float)now);
+                 nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, scale, ocataves, sunDir, (float)now, groundY);
                  var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
                      heightScale, seaLevel);
                  fb.DrawHorizonCompass(camYaw, bearings);
