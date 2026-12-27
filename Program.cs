@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using Silk.NET.SDL;
 using TerraNoise3D;
 
@@ -38,6 +39,7 @@ unsafe class Program
          var terrain = new TerrainMesh();
          var shrines = new ShrineManager();
          var nature = new  NatureManager();
+         var arrows = new Arrows();
          var sw = Stopwatch.StartNew();
          double lastTime = 0.0;
          int lastGridX = int.MaxValue;
@@ -98,6 +100,13 @@ unsafe class Program
                          ocataves = (int)(ev.Key.Keysym.Scancode - Scancode.Scancode1) + 1;
                          needsRebuild = true;
                      }
+
+                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeK)
+                     {
+                         arrows.IsShooting(camPos, camYaw, camPitch, now);
+                     }
+
+                     
                  }
              }
 
@@ -198,6 +207,8 @@ unsafe class Program
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
                  shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, sunDir, (float)now);
                  nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, scale, ocataves, sunDir, (float)now, groundY);
+                 arrows.UpdateArrows(perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode, scale, now);
+                 arrows.DrawArrows(fb, perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode, scale, sunDir, now);
                  var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
                      heightScale, seaLevel);
                  fb.DrawHorizonCompass(camYaw, bearings);
