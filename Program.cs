@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using Silk.NET.SDL;
 using TerraNoise3D;
 
@@ -40,6 +41,7 @@ unsafe class Program
          var shrines = new ShrineManager();
          var nature = new  NatureManager();
          var arrows = new Arrows();
+         var enemy = new Enemy();
          var sw = Stopwatch.StartNew();
          double lastTime = 0.0;
          int lastGridX = int.MaxValue;
@@ -51,6 +53,9 @@ unsafe class Program
          bool isGrounded = false;
          bool isGliding = false;
          bool staminaExhausted = false;
+         int playerHearts = 5;
+         float hitCoolDown = 0f;
+         
          
          
                                 
@@ -109,6 +114,7 @@ unsafe class Program
                      
                  }
              }
+             
 
              byte* keys = sdl.GetKeyboardState(null);
 
@@ -183,6 +189,9 @@ unsafe class Program
                      stamina = maxStamina;
                  }
                  nature.UpdateNature(perlin, seed, ref camPos, camYaw, scale, ocataves, ridgeMode, heightScale, seaLevel, ref stamina, maxStamina, ref staminaExhausted, dt);
+                 arrows.UpdateArrows(perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode, scale, now);
+                 enemy.UpdateEnemy(perlin, seed, ref camPos, camYaw, camPitch, scale, ocataves, ridgeMode, heightScale, seaLevel, dt, arrows, now, ref playerHearts, ref hitCoolDown);
+                 
                  if (keys[(int)Scancode.ScancodeZ] != 0)
                  {
                      seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
@@ -207,7 +216,7 @@ unsafe class Program
                  terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
                  shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, ocataves, scale, sunDir, (float)now);
                  nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel, scale, ocataves, sunDir, (float)now, groundY);
-                 arrows.UpdateArrows(perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode, scale, now);
+                 enemy.DrawEnemy(fb, perlin, camPos, camYaw, camPitch, scale, ocataves, ridgeMode, heightScale, seaLevel, sunDir, dt);
                  arrows.DrawArrows(fb, perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode, scale, sunDir, now);
                  var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
                      heightScale, seaLevel);
@@ -215,6 +224,8 @@ unsafe class Program
                  fb.DrawText("SHRINES", 16, 16, 2, Framebuffer.PackColor(255, 220, 90));
                  fb.DrawNumber(shrines.ActiveShrineCount, 136, 16, 2, Framebuffer.PackColor(255, 245, 200));
                  fb.DrawText(ridgeMode ? "RIDGE" : "FBM", 16, 34, 2, Framebuffer.PackColor(220, 235, 250));
+                 fb.DrawText("HP", 16, 52, 2, Framebuffer.PackColor(244, 232, 123));
+                 fb.DrawNumber(playerHearts, 136, 52, 2, Framebuffer.PackColor(244, 232, 123));
                  if (stamina < maxStamina || isGliding) fb.DrawStaminaWheel(460, 260, stamina, maxStamina);
              }
              else

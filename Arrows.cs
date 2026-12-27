@@ -39,6 +39,7 @@ public class Arrows
             _arrows.Add((spawn, launchVel, now));
         
     }
+    
 
     public void DrawArrows(Framebuffer fb, PerlinNoise perlin, Vec3 camPos, float camYaw, float camPitch,
         int ocataves, float heightScale, float seaLevel, bool ridgeMode, double scale, Vec3 sunDir, double now)
@@ -69,5 +70,23 @@ public class Arrows
                      ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, c2, c3, tip, sunDir, 255, 145, 30, true);
                      ShrineManager.DrawWorld(fb, camPos, camYaw, camPitch, c3, c0, tip, sunDir, 255, 145, 30, true);
                  }
+    }
+    
+    public bool CheckHit(Vec3 targetCenter, float hitradius, double now)
+    {
+        for (int i = _arrows.Count - 1; i >= 0; i--)
+        {
+            float t = (float)(now - _arrows[i].spawnTime);
+            Vec3 pos = new Vec3(_arrows[i].startPos.X + _arrows[i].startVel.X * t, _arrows[i].startPos.Y + _arrows[i].startVel.Y * t - 0.5f * 22f * t * t, _arrows[i].startPos.Z +  _arrows[i].startVel.Z * t);
+            float dx = pos.X - targetCenter.X;
+            float dy = pos.Y - targetCenter.Y;
+            float dz = pos.Z - targetCenter.Z;
+            if (dx * dx + dy * dy + dz * dz <= hitradius * hitradius)
+            {
+                _arrows.RemoveAt(i);
+                return true;
+            }
+        }
+        return false;
     }
 }
