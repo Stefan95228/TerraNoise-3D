@@ -8,7 +8,7 @@ public class Enemy
     public void UpdateEnemy(PerlinNoise perlin, int seed, ref Vec3 camPos, float camYaw, float camPitch, double scale,
         int ocataves, bool ridgeMode,
         float heightScale, float seaLevel, float dt, Arrows arrowManager, double now, ref int playerHearts,
-        ref float hitCoolDown)
+        ref float hitCoolDown, ref bool gameOver)
     {
         var playerLocX = (int)MathF.Floor(camPos.X / 60f);
         var playerLocZ = (int)MathF.Floor(camPos.Z / 60f);
@@ -64,7 +64,7 @@ public class Enemy
                     if (playerHearts <= 0)
                     {
                         playerHearts = 5;
-                        camPos = new Vec3(0f, 18f, -15f);
+                        gameOver =  true;
                     }
                 }
             
@@ -109,5 +109,11 @@ public class Enemy
     {
         public Vec3 enemyPos;
         public int Hp = 3;
+    }
+
+    public void EnemyReset()
+    {
+        _enemies.Clear();
+        _enemiesSpawned.Clear();
     }
 }
