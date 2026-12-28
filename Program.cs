@@ -52,7 +52,9 @@ internal unsafe class Program
         var sunDir = new Vec3(0.5f, 0.8f, -0.3f).Normalize();
         var camPos = new Vec3(0f, 18f, -15f);
 
-        bool animateZ = true, biomeColors = true, running = true;
+        var animateZ = true;
+        var biomeColors = true;
+        var running = true;
         var ridgeMode = false;
         var view3D = true;
         var needsRebuild = true;
@@ -60,6 +62,7 @@ internal unsafe class Program
         var isGliding = false;
         var staminaExhausted = false;
         var gameOver = false;
+        var onTitleScreem = true;
 
 
         while (running)
@@ -81,6 +84,7 @@ internal unsafe class Program
                         perlin = new PerlinNoise(256, seed);
                         needsRebuild = true;
                         shrines.ResetShrines();
+                        enemy.EnemyReset();
                     }
 
                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeT) animateZ = !animateZ;
@@ -116,6 +120,7 @@ internal unsafe class Program
                         arrows.IsShooting(camPos, camYaw, camPitch, now);
 
                     if (ev.Key.Keysym.Scancode == Scancode.ScancodeReturn)
+                    {
                         if (gameOver)
                         {
                             playerHearts = 5;
@@ -125,6 +130,26 @@ internal unsafe class Program
                             stamina = maxStamina;
                             gameOver = false;
                         }
+                        else if (onTitleScreem)
+                        {
+                            onTitleScreem = false;
+                            camYaw = 0f;
+                            camPitch = -0.35f;
+                            camPos = new Vec3(0f, 18f, -15f);
+                            needsRebuild = true;
+                        }
+                    }
+                        
+                        
+
+                    if (ev.Key.Keysym.Scancode == Scancode.ScancodeT)
+                    {
+                        onTitleScreem = false;
+                        camYaw = 0f;
+                        camPitch = -0.35f;
+                        camPos = new Vec3(0f, 18f, -15f);
+                        needsRebuild = true;
+                    }
                 }
             }
 
@@ -136,97 +161,8 @@ internal unsafe class Program
                 {
                     var camGridX = (int)MathF.Floor(camPos.X / 1.2f);
                     var camGridZ = (int)MathF.Floor(camPos.Z / 1.2f);
-                    if (Math.Abs(camGridX - lastGridX) >= 4 || Math.Abs(camGridZ - lastGridZ) >= 4) needsRebuild = true;
-
-                    var turnSpeed = 1.6f * dt;
-                    if (keys[(int)Scancode.ScancodeLeft] != 0) camYaw -= turnSpeed;
-                    if (keys[(int)Scancode.ScancodeRight] != 0) camYaw += turnSpeed;
-                    if (keys[(int)Scancode.ScancodeUp] != 0) camPitch = Math.Clamp(camPitch + turnSpeed, -1.3f, 1.3f);
-                    if (keys[(int)Scancode.ScancodeDown] != 0) camPitch = Math.Clamp(camPitch - turnSpeed, -1.3f, 1.3f);
-
-                    float moveSpeed;
-                    var forward = new Vec3(MathF.Sin(camYaw), 0, MathF.Cos(camYaw));
-                    var right = new Vec3(MathF.Cos(camYaw), 0, -MathF.Sin(camYaw));
-                    var sprinting = isGrounded && keys[(int)Scancode.ScancodeLshift] != 0 && stamina > 0.05f;
-                    if (isGliding)
-                    {
-                        moveSpeed = 10f * dt;
-                    }
-                    else if (sprinting && !staminaExhausted)
-                    {
-                        moveSpeed = 11f * dt;
-                        stamina = Math.Max(0f, stamina - 0.28f * dt);
-                    }
-                    else
-                    {
-                        moveSpeed = 6f * dt;
-                    }
-
-                    if (keys[(int)Scancode.ScancodeW] != 0) camPos = camPos + forward * moveSpeed;
-                    if (keys[(int)Scancode.ScancodeS] != 0) camPos = camPos - forward * moveSpeed;
-                    if (keys[(int)Scancode.ScancodeA] != 0) camPos = camPos - right * moveSpeed;
-                    if (keys[(int)Scancode.ScancodeD] != 0) camPos = camPos + right * moveSpeed;
-
-                    if (isGliding && stamina > 0f && !staminaExhausted)
-                    {
-                        verticalVel = Math.Max(verticalVel - 12f * dt, -3.2f);
-                        stamina = Math.Max(0f, stamina - 0.14f * dt);
-                        if (stamina <= 0f)
-                        {
-                            isGliding = false;
-                            staminaExhausted = true;
-                        }
-                    }
-                    else
-                    {
-                        verticalVel -= 32f * dt;
-                        if (isGrounded && !sprinting)
-                        {
-                            stamina = Math.Min(maxStamina, stamina + 0.35f * dt);
-                            if (stamina >= maxStamina) staminaExhausted = false;
-                        }
-                    }
-
-                    camPos.Y += verticalVel * dt;
-                    var groundY = TerrainMesh.SampleHeight(perlin, camPos.X, camPos.Z, scale, ocataves, ridgeMode,
-                        heightScale, seaLevel) + eyeHeight;
-                    if (camPos.Y <= groundY)
-                    {
-                        camPos.Y = groundY;
-                        verticalVel = 0f;
-                        isGrounded = true;
-                        isGliding = false;
-                    }
-                    else
-                    {
-                        isGrounded = false;
-                    }
-
-                    if (shrines.UpdateShrines(perlin, seed, camPos, ocataves, scale, ridgeMode, heightScale, seaLevel))
-                    {
-                        maxStamina += 0.15f;
-                        stamina = maxStamina;
-                    }
-
-                    nature.UpdateNature(perlin, seed, ref camPos, camYaw, scale, ocataves, ridgeMode, heightScale,
-                        seaLevel, ref stamina, maxStamina, ref staminaExhausted, dt);
-                    arrows.UpdateArrows(perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode,
-                        scale, now);
-                    enemy.UpdateEnemy(perlin, seed, ref camPos, camYaw, camPitch, scale, ocataves, ridgeMode,
-                        heightScale, seaLevel, dt, arrows, now, ref playerHearts, ref hitCoolDown, ref gameOver);
-
-                    if (keys[(int)Scancode.ScancodeZ] != 0)
-                    {
-                        seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
+                    if (Math.Abs(camGridX - lastGridX) >= 4 || Math.Abs(camGridZ - lastGridZ) >= 4)
                         needsRebuild = true;
-                    }
-
-                    if (keys[(int)Scancode.ScancodeX] != 0)
-                    {
-                        seaLevel = Math.Clamp(seaLevel + 0.15f * dt, 0.1f, 0.8f);
-                        needsRebuild = true;
-                    }
-
                     if (needsRebuild)
                     {
                         terrain.GenerateMesh(perlin, camGridX, camGridZ, scale, ocataves, ridgeMode, heightScale,
@@ -235,26 +171,144 @@ internal unsafe class Program
                         lastGridZ = camGridZ;
                         needsRebuild = false;
                     }
+                    if (!onTitleScreem)
+                    {
+                        
 
-                    fb.Clear(Framebuffer.PackColor(135, 195, 245));
-                    terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
-                    shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel,
-                        ocataves, scale, sunDir, (float)now);
-                    nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel,
-                        scale, ocataves, sunDir, (float)now, groundY);
-                    enemy.DrawEnemy(fb, perlin, camPos, camYaw, camPitch, scale, ocataves, ridgeMode, heightScale,
-                        seaLevel, sunDir, dt);
-                    arrows.DrawArrows(fb, perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode,
-                        scale, sunDir, now);
-                    var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
-                        heightScale, seaLevel);
-                    fb.DrawHorizonCompass(camYaw, bearings);
-                    fb.DrawText("SHRINES", 16, 16, 2, Framebuffer.PackColor(255, 220, 90));
-                    fb.DrawNumber(shrines.ActiveShrineCount, 136, 16, 2, Framebuffer.PackColor(255, 245, 200));
-                    fb.DrawText(ridgeMode ? "RIDGE" : "FBM", 16, 34, 2, Framebuffer.PackColor(220, 235, 250));
-                    fb.DrawText("HP", 16, 52, 2, Framebuffer.PackColor(244, 232, 123));
-                    fb.DrawNumber(playerHearts, 136, 52, 2, Framebuffer.PackColor(244, 232, 123));
+                        var turnSpeed = 1.6f * dt;
+                        if (keys[(int)Scancode.ScancodeLeft] != 0) camYaw -= turnSpeed;
+                        if (keys[(int)Scancode.ScancodeRight] != 0) camYaw += turnSpeed;
+                        if (keys[(int)Scancode.ScancodeUp] != 0)
+                            camPitch = Math.Clamp(camPitch + turnSpeed, -1.3f, 1.3f);
+                        if (keys[(int)Scancode.ScancodeDown] != 0)
+                            camPitch = Math.Clamp(camPitch - turnSpeed, -1.3f, 1.3f);
+
+                        float moveSpeed;
+                        var forward = new Vec3(MathF.Sin(camYaw), 0, MathF.Cos(camYaw));
+                        var right = new Vec3(MathF.Cos(camYaw), 0, -MathF.Sin(camYaw));
+                        var sprinting = isGrounded && keys[(int)Scancode.ScancodeLshift] != 0 && stamina > 0.05f;
+                        if (isGliding)
+                        {
+                            moveSpeed = 10f * dt;
+                        }
+                        else if (sprinting && !staminaExhausted)
+                        {
+                            moveSpeed = 11f * dt;
+                            stamina = Math.Max(0f, stamina - 0.28f * dt);
+                        }
+                        else
+                        {
+                            moveSpeed = 6f * dt;
+                        }
+
+                        if (keys[(int)Scancode.ScancodeW] != 0) camPos = camPos - forward * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeS] != 0) camPos = camPos + forward * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeA] != 0) camPos = camPos + right * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeD] != 0) camPos = camPos - right * moveSpeed;
+
+                        if (isGliding && stamina > 0f && !staminaExhausted)
+                        {
+                            verticalVel = Math.Max(verticalVel - 12f * dt, -3.2f);
+                            stamina = Math.Max(0f, stamina - 0.14f * dt);
+                            if (stamina <= 0f)
+                            {
+                                isGliding = false;
+                                staminaExhausted = true;
+                            }
+                        }
+                        else
+                        {
+                            verticalVel -= 32f * dt;
+                            if (isGrounded && !sprinting)
+                            {
+                                stamina = Math.Min(maxStamina, stamina + 0.35f * dt);
+                                if (stamina >= maxStamina) staminaExhausted = false;
+                            }
+                        }
+
+                        camPos.Y += verticalVel * dt;
+                        var groundY = TerrainMesh.SampleHeight(perlin, camPos.X, camPos.Z, scale, ocataves, ridgeMode,
+                            heightScale, seaLevel) + eyeHeight;
+                        if (camPos.Y <= groundY)
+                        {
+                            camPos.Y = groundY;
+                            verticalVel = 0f;
+                            isGrounded = true;
+                            isGliding = false;
+                        }
+                        else
+                        {
+                            isGrounded = false;
+                        }
+
+                        if (shrines.UpdateShrines(perlin, seed, camPos, ocataves, scale, ridgeMode, heightScale,
+                                seaLevel))
+                        {
+                            maxStamina += 0.15f;
+                            stamina = maxStamina;
+                        }
+
+                        nature.UpdateNature(perlin, seed, ref camPos, camYaw, scale, ocataves, ridgeMode, heightScale,
+                            seaLevel, ref stamina, maxStamina, ref staminaExhausted, dt);
+                        arrows.UpdateArrows(perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel,
+                            ridgeMode,
+                            scale, now);
+                        enemy.UpdateEnemy(perlin, seed, ref camPos, camYaw, camPitch, scale, ocataves, ridgeMode,
+                            heightScale, seaLevel, dt, arrows, now, ref playerHearts, ref hitCoolDown, ref gameOver);
+
+                        if (keys[(int)Scancode.ScancodeZ] != 0)
+                        {
+                            seaLevel = Math.Clamp(seaLevel - 0.15f * dt, 0.1f, 0.8f);
+                            needsRebuild = true;
+                        }
+
+                        if (keys[(int)Scancode.ScancodeX] != 0)
+                        {
+                            seaLevel = Math.Clamp(seaLevel + 0.15f * dt, 0.1f, 0.8f);
+                            needsRebuild = true;
+                        }
+                        fb.Clear(Framebuffer.PackColor(135, 195, 245));
+                        terrain.RenderMesh(fb, camPos, camYaw + MathF.PI, camPitch, sunDir);
+                        shrines.DrawShrines(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
+                            ocataves, scale, sunDir, (float)now);
+                        nature.DrawNature(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
+                            scale, ocataves, sunDir, (float)now, 0f);
+                        enemy.DrawEnemy(fb, perlin, camPos, camYaw, camPitch, scale, ocataves, ridgeMode, heightScale,
+                            seaLevel, sunDir, dt);
+                        arrows.DrawArrows(fb, perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode,
+                            scale, sunDir, now);
+                        var bearings = shrines.GetShrines(perlin, seed, camPos, camYaw, scale, ocataves, ridgeMode,
+                            heightScale, seaLevel);
+                        fb.DrawHorizonCompass(camYaw, bearings);
+                        fb.DrawText("SHRINES", 16, 16, 2, Framebuffer.PackColor(255, 220, 90));
+                        fb.DrawNumber(shrines.ActiveShrineCount, 136, 16, 2, Framebuffer.PackColor(255, 245, 200));
+                        fb.DrawText(ridgeMode ? "RIDGE" : "FBM", 16, 34, 2, Framebuffer.PackColor(220, 235, 250));
+                        fb.DrawText("HP", 16, 52, 2, Framebuffer.PackColor(244, 232, 123));
+                        fb.DrawNumber(playerHearts, 136, 52, 2, Framebuffer.PackColor(244, 232, 123));
+                        
+                        
+                    }
+                    else
+                    {
+                        camYaw += 0.22f * dt;
+                        camPos = new Vec3(MathF.Sin(camYaw) * 28f, 34f, MathF.Cos(camYaw) * 28f);
+                        camPitch = -0.52f;
+                        fb.Clear(Framebuffer.PackColor(135, 195, 245));
+                        terrain.RenderMesh(fb, camPos, camYaw + MathF.PI, camPitch, sunDir);
+                        shrines.DrawShrines(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
+                            ocataves, scale, sunDir, (float)now);
+                        nature.DrawNature(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
+                            scale, ocataves, sunDir, (float)now, 0f);
+                        fb.DrawText("TERRANOISE 3D", 210, 175, 4, Framebuffer.PackColor(255, 220, 90));
+                        fb.DrawText("PRESS T TO EXPLORE", 225, 255, 2, Framebuffer.PackColor(245, 245, 245));
+                        fb.DrawText("WASD TO MOVE SPACE TO GLIDE K FOR BOW R FOR SEED AND M TO RIDGE", 28, 520, 2, Framebuffer.PackColor(210, 235, 255));
+                        ridgeMode = true;
+
+                    }
+                    
                     if (stamina < maxStamina || isGliding) fb.DrawStaminaWheel(460, 260, stamina, maxStamina);
+
+                    
                 }
                 else
                 {
@@ -307,9 +361,6 @@ internal unsafe class Program
             sdl.RenderCopy(renderer, texture, null, null);
             sdl.RenderPresent(renderer);
         }
-
-
-        
 
 
         sdl.DestroyTexture(texture);
