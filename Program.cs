@@ -137,6 +137,7 @@ internal unsafe class Program
                             camPitch = -0.35f;
                             camPos = new Vec3(0f, 18f, -15f);
                             needsRebuild = true;
+                            enemy.EnemyReset();
                         }
                     }
                         
@@ -149,6 +150,7 @@ internal unsafe class Program
                         camPitch = -0.35f;
                         camPos = new Vec3(0f, 18f, -15f);
                         needsRebuild = true;
+                        enemy.EnemyReset();
                     }
                 }
             }
@@ -201,10 +203,10 @@ internal unsafe class Program
                             moveSpeed = 6f * dt;
                         }
 
-                        if (keys[(int)Scancode.ScancodeW] != 0) camPos = camPos - forward * moveSpeed;
-                        if (keys[(int)Scancode.ScancodeS] != 0) camPos = camPos + forward * moveSpeed;
-                        if (keys[(int)Scancode.ScancodeA] != 0) camPos = camPos + right * moveSpeed;
-                        if (keys[(int)Scancode.ScancodeD] != 0) camPos = camPos - right * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeW] != 0) camPos = camPos + forward * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeS] != 0) camPos = camPos - forward * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeA] != 0) camPos = camPos - right * moveSpeed;
+                        if (keys[(int)Scancode.ScancodeD] != 0) camPos = camPos + right * moveSpeed;
 
                         if (isGliding && stamina > 0f && !staminaExhausted)
                         {
@@ -268,11 +270,11 @@ internal unsafe class Program
                             needsRebuild = true;
                         }
                         fb.Clear(Framebuffer.PackColor(135, 195, 245));
-                        terrain.RenderMesh(fb, camPos, camYaw + MathF.PI, camPitch, sunDir);
-                        shrines.DrawShrines(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
+                        terrain.RenderMesh(fb, camPos, camYaw, camPitch, sunDir);
+                        shrines.DrawShrines(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel,
                             ocataves, scale, sunDir, (float)now);
-                        nature.DrawNature(fb, perlin, seed, camPos, camYaw + MathF.PI, camPitch, ridgeMode, heightScale, seaLevel,
-                            scale, ocataves, sunDir, (float)now, 0f);
+                        nature.DrawNature(fb, perlin, seed, camPos, camYaw, camPitch, ridgeMode, heightScale, seaLevel,
+                            scale, ocataves, sunDir, (float)now, groundY);
                         enemy.DrawEnemy(fb, perlin, camPos, camYaw, camPitch, scale, ocataves, ridgeMode, heightScale,
                             seaLevel, sunDir, dt);
                         arrows.DrawArrows(fb, perlin, camPos, camYaw, camPitch, ocataves, heightScale, seaLevel, ridgeMode,
