@@ -2,7 +2,7 @@
 using Silk.NET.SDL;
 using TerraNoise3D;
 
-internal unsafe class Program
+internal unsafe  class Program
 {
     private static void Main(string[] args)
     {
